@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Node / Electron dependencies (if you add package.json later)
+node_modules/
+dist/
+out/
+build/
+
+# Logs
+*.log
+npm-debug.log

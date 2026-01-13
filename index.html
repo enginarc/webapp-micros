@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { background: #222; color: #0F0; font-family: monospace; }
+        /* Add your HUD CSS here */
+    </style>
+</head>
+<body>
+    <h1>Microscope OS</h1>
+    <video id="vid" autoplay style="display:none;"></video>
+    <canvas id="canvas" width="1920" height="1080"></canvas>
+    <button onclick="snapAndSave()">SAVE PROJECT SNAPSHOT</button>
+
+    <script>
+        // Setup Camera (Standard HTML5)
+        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } })
+            .then(stream => {
+                const vid = document.getElementById('vid');
+                vid.srcObject = stream;
+                vid.onloadedmetadata = () => setInterval(draw, 1000/60);
+            });
+
+        function draw() {
+            const ctx = document.getElementById('canvas').getContext('2d');
+            ctx.drawImage(document.getElementById('vid'), 0, 0);
+            // Draw your HUD, crosshairs, etc. here
+            ctx.font = "48px serif";
+            ctx.fillStyle = "Red";
+            ctx.fillText("Microscope Remote Control Panel Feed", 50, 50);
+        }
+
+        async function snapAndSave() {
+            const canvas = document.getElementById('canvas');
+            
+            // 1. Generate Filename
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const imgName = `Scan_${timestamp}.png`;
+            const jsonName = `Scan_${timestamp}.json`;
+
+            // 2. Get Data
+            const dataUrl = canvas.toDataURL('image/png');
+            const metadata = {
+                timestamp: new Date(),
+                magnification: "100x",
+                xyz_coordinates: { x: 12.5, y: 5.1, z: 142.3 }, // Replace with real vars
+                notes: "Sample 4B - High motility observed"
+            };
+
+            // 3. Call Electron Backend to Save to Disk
+            const savedImgPath = await window.microscopeAPI.saveImage(dataUrl, imgName);
+            const savedJsonPath = await window.microscopeAPI.saveMetadata(jsonName, metadata);
+
+            alert(`Saved to: ${savedImgPath}`);
+        }
+    </script>
+    <div id="sidebar" style="position:absolute; right:0; top:0; width:200px; background:#333; height:100vh;">
+    <h3>Waypoints</h3>
+    <ul id="locationList"></ul>
+    <button onclick="saveCurrentLocation()">+ Save Current Pos</button>
+</div>
+
+<script>
+    // Store locations in memory (or save to JSON file)
+    let savedLocations = [
+        { name: "Slide Start", x: 0, y: 0, z: 142.3 },
+        { name: "Sample A (Center)", x: 12.5, y: 8.2, z: 142.4 }
+    ];
+
+    function renderList() {
+        const list = document.getElementById('locationList');
+        list.innerHTML = "";
+        savedLocations.forEach(loc => {
+            const li = document.createElement('li');
+            li.innerHTML = `
+                <b>${loc.name}</b><br>
+                <button onclick="moveTo(${loc.x}, ${loc.y}, ${loc.z})">GO</button>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    // EXECUTE FUNCTION: Move the Microscope
+    function moveTo(x, y, z) {
+        // Construct the G-Code string
+        const cmd = `MOV X${x} Y${y} Z${z}`;
+        console.log("Executing:", cmd);
+        
+        // Send to Backend -> USB -> ESP32
+        window.microscopeAPI.sendCommand(cmd);
+    }
+
+    // Function to add new point
+    function saveCurrentLocation() {
+        // In a real app, you would fetch current coords from ESP32 first via a 'GET' command
+        const name = prompt("Name this location:");
+        if(name) {
+            // Mock data for example - replace with real current vars
+            savedLocations.push({ name: name, x: 10, y: 10, z: 100 }); 
+            renderList();
+        }
+    }
+
+    renderList();
+</script>
+</body>
+</html>

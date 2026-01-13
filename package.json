@@ -1,0 +1,13 @@
+{
+  "name": "webapp-micros",
+  "version": "1.0.0",
+  "description": "Desktop webapp for microscope using Electron.js",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
